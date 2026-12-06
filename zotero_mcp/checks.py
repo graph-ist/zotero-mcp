@@ -210,6 +210,8 @@ async def _index_one(key: str, it: dict) -> dict | str:
         return {"pages": len(doc["pages"]), "annotations": len(doc["annotations"])}
     except ToolError as e:
         return f"error: {e}"
+    except Exception as e:  # one unreadable file must not abort the whole indexing run
+        return f"error: {type(e).__name__}: {e}"
 
 
 def _state_path() -> str:

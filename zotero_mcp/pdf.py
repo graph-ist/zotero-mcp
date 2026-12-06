@@ -67,6 +67,14 @@ def is_scan(pages: list[str]) -> bool:
     return sum(len(t.strip()) >= 50 for t in pages) < 0.7 * len(pages)
 
 
+def page_label(p) -> str:
+    """Page label, falling back to the page number when the PDF's label tree is broken."""
+    try:
+        return p.get_label() or str(p.number + 1)
+    except Exception:
+        return str(p.number + 1)
+
+
 def pages_from_webdav(att_key: str, content_type: str) -> tuple[list[tuple[str, str]] | None, str | None]:
     """([(page label, text)], OCR state when the PDF is a scan whose OCR is not ready)."""
     import pymupdf
@@ -77,12 +85,12 @@ def pages_from_webdav(att_key: str, content_type: str) -> tuple[list[tuple[str, 
     if data is None:
         return None, None
     with pymupdf.open(stream=data, filetype=kind) as doc:
-        pages = [(p.get_label() or str(p.number + 1), p.get_text()) for p in doc]
+        pages = [(page_label(p), p.get_text()) for p in doc]
     if kind == "pdf" and is_scan([t for _, t in pages]):
         ocr_pdf = ocr_cached(att_key, "pdf")
         if ocr_pdf:
             with pymupdf.open(ocr_pdf) as doc:
-                return [(p.get_label() or str(p.number + 1), p.get_text()) for p in doc], None
+                return [(page_label(p), p.get_text()) for p in doc], None
         cached = ocr_cached(att_key, "txt")
         if cached:
             return [("?", open(cached, encoding="utf-8").read())], None
